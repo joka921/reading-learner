@@ -1,0 +1,275 @@
+@font-face {
+  font-family: "Andika";
+  src: url("fonts/Andika-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: block;
+}
+
+:root {
+  --bg: #fbf8f1;
+  --fg: #22262b;
+  --muted: #7a7f87;
+  --card: #ffffff;
+  --line: #e4ded1;
+  --right: #2f9e5b;
+  --right-dark: #237a46;
+  --wrong: #d9534f;
+  --wrong-dark: #b23b37;
+  --next: #4a6fa5;
+  --next-dark: #3a5886;
+  --c0: #e5534b;
+  --c1: #f08a3c;
+  --c2: #f2c84b;
+  --c3: #9acd5a;
+  --c4: #3fae6a;
+  --cnone: #d7d3cb;
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-t: env(safe-area-inset-top, 0px);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1b1d21;
+    --fg: #f2efe8;
+    --muted: #9aa0a8;
+    --card: #25282d;
+    --line: #363a40;
+    --cnone: #4a4e55;
+  }
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+
+button { font: inherit; color: inherit; touch-action: manipulation; cursor: pointer; }
+
+.letter-font { font-family: "Andika", sans-serif; font-weight: 400; }
+
+#app {
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: calc(var(--safe-t) + 4px) 12px calc(var(--safe-b) + 12px);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 44px;
+}
+.progress { color: var(--muted); font-size: 0.9rem; padding-left: 4px; }
+.menu-btn {
+  width: 44px; height: 44px;
+  border: none; background: transparent;
+  font-size: 1.5rem; color: var(--muted);
+  border-radius: 10px;
+}
+.menu-btn:active { background: var(--line); }
+
+.screen {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.screen[hidden] { display: none; }
+
+/* ---------- Task screen ---------- */
+.letter-stage {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  overflow: hidden;
+}
+.letter {
+  line-height: 1;
+  font-size: min(78vw, 52dvh, 420px);
+  /* Optical centering: Andika has generous descender space */
+  padding-bottom: 0.08em;
+  white-space: nowrap;
+}
+.letter.len2 { font-size: min(46vw, 40dvh, 260px); }
+.letter.len3 { font-size: min(32vw, 32dvh, 190px); }
+
+.mark-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  height: min(24dvh, 190px);
+  min-height: 110px;
+}
+
+.btn {
+  border: none;
+  border-radius: 22px;
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  box-shadow: 0 4px 0 rgba(0,0,0,0.18);
+  transition: transform 60ms ease, box-shadow 60ms ease;
+}
+.btn:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,0.18); }
+.btn .sym { font-size: 3.2rem; line-height: 1; }
+.btn .lbl { font-size: 1.05rem; opacity: 0.9; }
+.btn-right { background: var(--right); }
+.btn-right:active { background: var(--right-dark); }
+.btn-wrong { background: var(--wrong); }
+.btn-wrong:active { background: var(--wrong-dark); }
+
+/* ---------- Pause screen ---------- */
+.pause-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  color: var(--muted);
+}
+.pause-prev {
+  display: flex; flex-direction: column; align-items: center;
+  opacity: 0.55;
+}
+.pause-prev[hidden] { display: none; }
+.pause-prev-label { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.1em; }
+.pause-prev-letter { font-size: min(26vw, 20dvh); line-height: 1.1; color: var(--fg); }
+.pause-hint { font-size: 1.4rem; margin: 0; text-align: center; }
+.btn-next {
+  background: var(--next);
+  height: min(24dvh, 190px);
+  min-height: 110px;
+  font-size: 2rem;
+  width: 100%;
+}
+.btn-next:active { background: var(--next-dark); }
+
+/* ---------- Menu ---------- */
+.menu {
+  position: fixed; inset: 0;
+  background: var(--bg);
+  display: flex; flex-direction: column;
+  z-index: 10;
+  padding-top: var(--safe-t);
+}
+.menu[hidden] { display: none; }
+.menu-head, .tabs, .menu-body { width: 100%; max-width: 640px; margin: 0 auto; }
+.menu-head {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 8px 16px 0;
+}
+.menu-head h1 { font-size: 1.3rem; margin: 0; }
+.close-btn {
+  width: 44px; height: 44px; border: none; background: transparent;
+  font-size: 1.4rem; border-radius: 10px;
+}
+.close-btn:active { background: var(--line); }
+.tabs {
+  display: flex; gap: 6px; padding: 8px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.tab {
+  flex: 1; padding: 10px; border: 1px solid var(--line);
+  background: var(--card); border-radius: 10px; font-size: 1rem;
+}
+.tab.active { background: var(--next); color: #fff; border-color: var(--next); }
+.menu-body {
+  flex: 1; overflow-y: auto;
+  padding: 12px 16px calc(var(--safe-b) + 24px);
+  -webkit-overflow-scrolling: touch;
+}
+.tab-panel[hidden] { display: none; }
+.menu h2 { font-size: 1.05rem; margin: 22px 0 8px; }
+.menu h2:first-child { margin-top: 4px; }
+.note { color: var(--muted); font-size: 0.88rem; line-height: 1.4; }
+.note a { color: inherit; }
+.warn { color: var(--wrong); font-size: 0.9rem; }
+
+.summary {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+}
+.stat-box {
+  background: var(--card); border: 1px solid var(--line);
+  border-radius: 12px; padding: 10px 6px; text-align: center;
+}
+.stat-box b { display: block; font-size: 1.35rem; }
+.stat-box span { color: var(--muted); font-size: 0.78rem; }
+
+.legend { display: flex; flex-wrap: wrap; gap: 12px; margin: 14px 0 6px; font-size: 0.82rem; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 5px; }
+.sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
+.sw-0 { background: var(--c0); } .sw-2 { background: var(--c2); } .sw-4 { background: var(--c4); } .sw-none { background: var(--cnone); }
+
+.sort-row { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; color: var(--muted); margin: 6px 0; }
+.sort-row select { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--fg); }
+
+.group-title { font-size: 0.95rem; margin: 18px 0 8px; display: flex; justify-content: space-between; }
+.group-title small { color: var(--muted); font-weight: normal; }
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+  gap: 6px;
+}
+.tile {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 4px 2px 5px;
+  text-align: center;
+  position: relative;
+  overflow: hidden;
+}
+.tile .ch { font-size: 1.9rem; line-height: 1.15; display: block; }
+.tile .meta { font-size: 0.68rem; color: var(--muted); display: block; white-space: nowrap; }
+.tile .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: var(--cnone); }
+.tile.disabled { opacity: 0.45; }
+
+.set-list { display: flex; flex-direction: column; gap: 8px; }
+.set-item {
+  display: flex; align-items: center; gap: 12px;
+  background: var(--card); border: 1px solid var(--line);
+  border-radius: 12px; padding: 12px;
+}
+.set-item input { width: 22px; height: 22px; accent-color: var(--next); flex: none; }
+.set-item .set-name { font-weight: 600; }
+.set-item .set-preview { display: block; color: var(--muted); font-size: 1.05rem; margin-top: 2px; word-break: break-word; }
+
+.btn-plain {
+  display: block; width: 100%;
+  padding: 13px; margin: 8px 0;
+  border-radius: 12px; border: 1px solid var(--line);
+  background: var(--card); font-size: 1rem;
+}
+.btn-plain.danger { color: var(--wrong); border-color: color-mix(in srgb, var(--wrong) 40%, var(--line)); }
+.btn-plain:active { background: var(--line); }
+
+/* Landscape phones: put the buttons beside the letter */
+@media (orientation: landscape) and (max-height: 500px) {
+  #taskScreen { flex-direction: row; gap: 12px; }
+  .mark-buttons { grid-template-columns: 1fr; height: auto; width: 32vw; min-height: 0; }
+  .letter { font-size: min(60vw, 70dvh); }
+  .letter.len2 { font-size: min(34vw, 55dvh); }
+  .letter.len3 { font-size: min(24vw, 45dvh); }
+  #pauseScreen { flex-direction: row; gap: 12px; }
+  .btn-next { height: auto; width: 32vw; min-height: 0; }
+}

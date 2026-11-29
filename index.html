@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fbf8f1">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Lesetrainer">
+  <title>Buchstaben-Lesetrainer</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="app">
+    <header class="topbar">
+      <span class="progress" id="sessionInfo" aria-live="polite"></span>
+      <button class="menu-btn" id="menuBtn" aria-label="Menü: Einstellungen und Statistik">☰</button>
+    </header>
+
+    <!-- Pause screen (neutral, shown initially and after every marking) -->
+    <section class="screen" id="pauseScreen">
+      <div class="pause-body">
+        <div class="pause-prev" id="pausePrev" hidden>
+          <span class="pause-prev-label">zuletzt</span>
+          <span class="pause-prev-letter letter-font" id="pausePrevLetter"></span>
+        </div>
+        <p class="pause-hint" id="pauseHint">Bereit?</p>
+      </div>
+      <button class="btn btn-next" id="nextBtn">Weiter&nbsp;▶</button>
+    </section>
+
+    <!-- Task screen: one big letter + two marking buttons -->
+    <section class="screen" id="taskScreen" hidden>
+      <div class="letter-stage">
+        <span class="letter letter-font" id="letter"></span>
+      </div>
+      <div class="mark-buttons">
+        <button class="btn btn-wrong" id="wrongBtn" aria-label="Falsch gelesen"><span class="sym">✗</span><span class="lbl">falsch</span></button>
+        <button class="btn btn-right" id="rightBtn" aria-label="Richtig gelesen"><span class="sym">✓</span><span class="lbl">richtig</span></button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Menu overlay -->
+  <div class="menu" id="menu" hidden role="dialog" aria-modal="true" aria-labelledby="menuTitle">
+    <div class="menu-head">
+      <h1 id="menuTitle">Menü</h1>
+      <button class="close-btn" id="closeMenuBtn" aria-label="Menü schließen">✕</button>
+    </div>
+    <nav class="tabs" role="tablist">
+      <button role="tab" class="tab active" data-tab="stats" aria-selected="true">Statistik</button>
+      <button role="tab" class="tab" data-tab="settings" aria-selected="false">Einstellungen</button>
+    </nav>
+
+    <div class="menu-body">
+      <section class="tab-panel" id="tab-stats">
+        <div class="summary" id="summary"></div>
+        <div class="legend">
+          <span><i class="sw sw-0"></i>unsicher</span>
+          <span><i class="sw sw-2"></i>mittel</span>
+          <span><i class="sw sw-4"></i>sicher</span>
+          <span><i class="sw sw-none"></i>neu</span>
+        </div>
+        <label class="sort-row">Sortierung:
+          <select id="sortSelect">
+            <option value="alpha">Alphabet</option>
+            <option value="conf">Unsicherste zuerst</option>
+            <option value="count">Am häufigsten geübt</option>
+          </select>
+        </label>
+        <div id="statGroups"></div>
+        <p class="note">Sicherheit = gleitender Mittelwert aus „richtig“ und der Zeit bis zur Markierung (schnell + richtig = sicher). Unsichere Buchstaben werden häufiger gezeigt.</p>
+      </section>
+
+      <section class="tab-panel" id="tab-settings" hidden>
+        <h2>Zeichen zum Üben</h2>
+        <div id="setList" class="set-list"></div>
+        <p class="warn" id="setWarn" hidden>Bitte mindestens eine Gruppe auswählen.</p>
+
+        <h2>Daten</h2>
+        <p class="note">Alle Daten bleiben nur auf diesem Gerät (localStorage). Es gibt keinen Server.</p>
+        <button class="btn-plain danger" id="resetStatsBtn">Statistik zurücksetzen</button>
+        <button class="btn-plain danger" id="resetAllBtn">Alles zurücksetzen (inkl. Einstellungen)</button>
+
+        <h2>Über</h2>
+        <p class="note">Schrift: <a href="https://software.sil.org/andika/" target="_blank" rel="noopener">Andika</a> (SIL, OFL) – eine Leselern-Druckschrift mit einstöckigem a und g, wie in der Grundschule.</p>
+      </section>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

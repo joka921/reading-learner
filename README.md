@@ -1,0 +1,18 @@
+# Buchstaben-Lesetrainer
+
+A small, mobile-first web app (plain HTML/CSS/JS, no server, no build step) for practising letter reading with a child.
+
+**Live:** https://joka921.github.io/reading-learner/
+
+## How it works
+- A single large letter is shown; the child reads it aloud.
+- The adult taps **✓ richtig** or **✗ falsch**.
+- After every marking (and at the start) a neutral pause screen appears, so the adult can comment without time pressure. Tap **Weiter** for the next letter.
+- Letters are chosen adaptively: each attempt gets a score (0 if wrong; if correct, 1 when marked within 1.5 s, falling to 0.35 at ≥ 7 s). A per-letter exponential moving average of this score is the *confidence*. Letters with low confidence are drawn much more often; well-known letters still appear occasionally, and letters not seen for a while get a small boost.
+- Menu (☰): statistics per letter (confidence, correct/total, average time) and settings (character sets: capitals, lowercase, umlauts & ß, diphthongs, letter groups), plus reset buttons.
+- All data is stored in the browser's `localStorage` only.
+
+Keyboard (desktop): Space/Enter = next, → or R = correct, ← or F = wrong.
+
+## Font
+Letters use [Andika](https://software.sil.org/andika/) (SIL Open Font License, see `fonts/OFL.txt`), a print font designed for beginning readers with single-storey *a* and *g*, close to the German primary-school *Druckschrift*. The official German school fonts (Grundschrift / Schulausgangsschrift / Fibel fonts) are not freely redistributable.

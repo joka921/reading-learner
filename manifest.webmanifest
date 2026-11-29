@@ -1,0 +1,10 @@
+{
+  "name": "Buchstaben-Lesetrainer",
+  "short_name": "Lesetrainer",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#fbf8f1",
+  "theme_color": "#fbf8f1",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}
