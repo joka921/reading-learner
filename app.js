@@ -19,19 +19,26 @@ const MIN_SPEED_CREDIT = 0.35;
 const MAX_COUNTED_MS = 30000;
 const NEW_ITEM_WEIGHT = 2.0;
 const STORAGE_KEY = "lesetrainer.v1";
+const SAFE = 0.8;            // confidence from which a letter counts as "sicher"
+const FALLBACK_SAFE = 4;     // learning mode without safe letters: use this many best-known ones
 
 /* ===================== State / storage ===================== */
 // state = { version: 2, activeId, profiles: [{ id, name, selected: [items], stats, seq, days }] }
 function newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 
 function newProfile(name) {
-  return { id: newId(), name, selected: DEFAULT_SELECTED.slice(), stats: {}, seq: 0, days: {} };
+  return { id: newId(), name, selected: DEFAULT_SELECTED.slice(), stats: {}, seq: 0, days: {}, focus: defaultFocus() };
 }
+
+function defaultFocus() { return { on: false, items: [], share: 0.6 }; }
 
 function freshState() { return { version: 2, activeId: null, profiles: [] }; }
 
 function migrate(s) {
-  if (s && s.version === 2 && Array.isArray(s.profiles)) return s;
+  if (s && s.version === 2 && Array.isArray(s.profiles)) {
+    for (const p of s.profiles) p.focus = { ...defaultFocus(), ...(p.focus || {}) };
+    return s;
+  }
   // v1: single anonymous profile with set-level selection
   if (s && s.version === 1) {
     const p = newProfile("Kind 1");
@@ -131,13 +138,22 @@ function weightFor(item) {
   return w;
 }
 
-let lastItems = [];
-function pickNext() {
-  const items = activeItems();
-  if (items.length === 0) return null;
-  let pool = items;
-  if (items.length > 3) pool = items.filter((i) => !lastItems.includes(i));
-  else if (items.length > 1) pool = items.filter((i) => i !== lastItems[lastItems.length - 1]);
+function focusActive() { const p = profile(); return !!p && p.focus.on && p.focus.items.length > 0; }
+function focusItems() { const p = profile(); return p ? ALL_ITEMS.filter((i) => p.focus.items.includes(i)) : []; }
+function isFocus(item) { const p = profile(); return !!p && p.focus.items.includes(item); }
+
+// Letters mixed in between the focus letters: only safe ones from the normal selection.
+// If there are none yet, fall back to the few best-known letters (or nothing).
+function fillerItems() {
+  const cand = activeItems().filter((i) => !isFocus(i));
+  const safe = cand.filter((i) => (confidence(i) ?? 0) >= SAFE);
+  if (safe.length) return { items: safe, fallback: false };
+  const known = cand.filter((i) => confidence(i) != null && confidence(i) >= 0.5)
+    .sort((a, b) => confidence(b) - confidence(a)).slice(0, FALLBACK_SAFE);
+  return { items: known, fallback: true };
+}
+
+function weightedPick(pool) {
   const weights = pool.map(weightFor);
   const total = weights.reduce((a, b) => a + b, 0);
   let r = Math.random() * total;
@@ -146,6 +162,29 @@ function pickNext() {
     if (r <= 0) return pool[i];
   }
   return pool[pool.length - 1];
+}
+
+let lastItems = [];
+function withoutRecent(items) {
+  if (items.length > 3) return items.filter((i) => !lastItems.includes(i));
+  if (items.length > 1) return items.filter((i) => i !== lastItems[lastItems.length - 1]);
+  return items;
+}
+
+function pickNext() {
+  if (focusActive()) {
+    const last = lastItems[lastItems.length - 1];
+    const focus = focusItems().filter((i) => i !== last);
+    const filler = withoutRecent(fillerItems().items);
+    const wantFocus = Math.random() < profile().focus.share;
+    let pool = wantFocus ? focus : filler;
+    if (!pool.length) pool = wantFocus ? filler : focus;
+    if (!pool.length) pool = focusItems(); // single focus letter and nothing else
+    return weightedPick(pool);
+  }
+  const items = activeItems();
+  if (items.length === 0) return null;
+  return weightedPick(withoutRecent(items));
 }
 
 /* ===================== UI: training ===================== */
@@ -171,6 +210,9 @@ function updateTopbar() {
   const p = profile();
   $("childName").textContent = p ? p.name : "";
   $("sessionInfo").textContent = sessionCount ? `${sessionCorrect} / ${sessionCount}` : "";
+  const badge = $("focusBadge");
+  badge.hidden = !focusActive();
+  if (focusActive()) badge.textContent = "★ " + focusItems().join(" ");
 }
 
 function showPause(prevItem) {
@@ -183,9 +225,9 @@ function showPause(prevItem) {
   } else {
     $("pausePrev").hidden = true;
     const p = profile();
-    $("pauseHint").textContent = !activeItems().length
+    $("pauseHint").textContent = !activeItems().length && !focusActive()
       ? "Bitte im Menü Zeichen auswählen."
-      : p ? `Bereit, ${p.name}?` : "Bereit?";
+      : (p ? `Bereit, ${p.name}?` : "Bereit?") + (focusActive() ? `\nNeu: ${focusItems().join(" ")}` : "");
   }
   lock(350);
 }
@@ -327,8 +369,9 @@ function openMenu(tab) {
 function closeMenu() {
   menu.hidden = true;
   // If the current item is no longer selected, go back to the pause screen.
-  if (!taskScreen.hidden && current && !isSelected(current)) { current = null; showPause(null); }
+  if (!taskScreen.hidden && current && !isSelected(current) && !isFocus(current)) { current = null; showPause(null); }
   if (!pauseScreen.hidden && $("pausePrev").hidden) showPause(null);
+  updateTopbar();
 }
 
 function selectTab(tab) {
@@ -347,6 +390,10 @@ $("closeMenuBtn").addEventListener("click", closeMenu);
 document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => selectTab(b.dataset.tab)));
 $("sortSelect").addEventListener("change", renderStats);
 $("switchChildBtn").addEventListener("click", openProfiles);
+$("focusBadge").addEventListener("click", () => {
+  openMenu("settings");
+  $("focusSection").scrollIntoView({ block: "start" });
+});
 
 function confColor(c) {
   if (c == null) return "var(--cnone)";
@@ -377,8 +424,9 @@ function renderStats() {
   for (const set of SETS) {
     const items = set.items.slice();
     const nSel = items.filter(isSelected).length;
+    const anyFocus = items.some(isFocus);
     const anySeen = items.some((i) => statFor(i) && statFor(i).n);
-    if (!nSel && !anySeen) continue;
+    if (!nSel && !anySeen && !anyFocus) continue;
     if (sort === "conf") items.sort((a, b) => (confidence(a) ?? 0.5) - (confidence(b) ?? 0.5));
     else if (sort === "count") items.sort((a, b) => ((statFor(b) || {}).n || 0) - ((statFor(a) || {}).n || 0));
 
@@ -394,7 +442,7 @@ function renderStats() {
       const st = statFor(item);
       const c = confidence(item);
       const tile = document.createElement("div");
-      tile.className = "tile" + (isSelected(item) ? "" : " disabled");
+      tile.className = "tile" + (isSelected(item) || isFocus(item) ? "" : " disabled") + (isFocus(item) ? " focus" : "");
       const meta = st && st.n
         ? `${Math.round(c * 100)}% · ${st.correct}/${st.n}<br>⌀ ${fmtSec(st.avgMs)}`
         : "neu<br>&nbsp;";
@@ -407,6 +455,7 @@ function renderStats() {
     }
     groups.appendChild(grid);
   }
+  $("statsFocusNote").hidden = !focusActive();
   if (!groups.children.length) groups.innerHTML = `<p class="note">Noch keine Zeichen ausgewählt.</p>`;
 }
 
@@ -439,51 +488,165 @@ function renderSettings() {
       b.addEventListener("click", () => {
         if (b.dataset.m === "all") { setSelected(set.items, true); renderSettings(); }
         else if (b.dataset.m === "none") { setSelected(set.items, false); renderSettings(); }
-        else openPicker(set);
+        else openPicker({
+          title: set.name, groups: [set], initial: set.items.filter(isSelected),
+          onDone: (sel) => { setSelected(set.items, false); setSelected(sel, true); renderSettings(); },
+        });
       });
     });
     list.appendChild(box);
   }
   $("setWarn").hidden = activeItems().length > 0;
+  renderFocus();
 }
 
+/* ----- Learning mode ("Neue Buchstaben lernen") ----- */
+function renderFocus() {
+  const f = profile().focus;
+  const items = focusItems();
+  $("focusToggle").checked = f.on;
+  $("focusToggle").disabled = !items.length;
+  $("focusCard").classList.toggle("on", focusActive());
+  $("focusState").textContent = !items.length ? "erst Zeichen wählen" : f.on ? "aktiv" : "aus";
+
+  const box = $("focusLetters");
+  box.innerHTML = "";
+  if (!items.length) box.innerHTML = `<p class="note">Noch keine Zeichen gewählt.</p>`;
+  for (const item of items) {
+    const st = statFor(item);
+    const c = confidence(item);
+    const done = c != null && c >= SAFE && st.n >= 6;
+    const el = document.createElement("div");
+    el.className = "focus-tile" + (done ? " done" : "");
+    el.innerHTML = `<button class="ftx" aria-label="entfernen">✕</button><span class="ch letter-font"></span>
+      <span class="meta">${st && st.n ? Math.round(c * 100) + " % · " + st.n + "×" : "neu"}</span>
+      <span class="fbar"><i style="width:${c == null ? 0 : Math.round(c * 100)}%;background:${confColor(c)}"></i></span>
+      ${done ? '<span class="done-tag">sicher ✓</span>' : ""}`;
+    el.querySelector(".ch").textContent = item;
+    el.querySelector(".ftx").addEventListener("click", () => {
+      f.items = f.items.filter((x) => x !== item);
+      if (!f.items.length) f.on = false;
+      saveState(); renderFocus(); updateTopbar();
+    });
+    box.appendChild(el);
+  }
+
+  $("focusShare").value = Math.round(f.share * 100);
+  $("focusShareVal").textContent = Math.round(f.share * 100) + " %";
+  const filler = fillerItems();
+  // A letter is never shown twice in a row, so a single focus letter gets share/(1+share).
+  const effShare = items.length === 1 ? f.share / (1 + f.share) : f.share;
+  const newPct = filler.items.length ? Math.round(effShare * 100) : 100;
+  $("mixBar").querySelector(".mix-new").style.width = newPct + "%";
+  $("mixBar").querySelector(".mix-safe").style.width = 100 - newPct + "%";
+
+  let txt;
+  if (!items.length) txt = "";
+  else if (!filler.items.length) txt = "Es gibt noch keine sicheren Zeichen in der Auswahl – im Lernmodus werden nur die neuen Zeichen gezeigt.";
+  else txt = `Ca. ${newPct} % neue Zeichen, dazwischen ${filler.fallback ? "(noch keine ganz sicheren – die bekanntesten)" : "nur sichere"}: ` + filler.items.join(" ");
+  if (items.length === 1 && filler.items.length) txt += " (Ein Zeichen kommt nie zweimal direkt hintereinander.)";
+  $("focusMix").textContent = txt;
+}
+
+$("focusToggle").addEventListener("change", () => {
+  const f = profile().focus;
+  f.on = $("focusToggle").checked && f.items.length > 0;
+  saveState(); renderFocus(); updateTopbar();
+});
+$("focusShare").addEventListener("input", () => {
+  profile().focus.share = Number($("focusShare").value) / 100;
+  saveState(); renderFocus();
+});
+$("focusPickBtn").addEventListener("click", () => {
+  openPicker({
+    title: "Neue Zeichen wählen",
+    groups: SETS,
+    initial: focusItems(),
+    showConfidence: true,
+    onDone: (sel) => {
+      const f = profile().focus;
+      f.items = sel;
+      f.on = sel.length > 0;
+      setSelected(sel, true); // the new letters also join the normal practice selection
+      renderSettings(); updateTopbar();
+    },
+  });
+});
+// Suggest: the least confident selected letters that have been practised, else new ones.
+$("focusSuggestBtn").addEventListener("click", () => {
+  const f = profile().focus;
+  const cand = activeItems().filter((i) => !isFocus(i));
+  const weak = cand.filter((i) => confidence(i) != null && confidence(i) < 0.6)
+    .sort((a, b) => confidence(a) - confidence(b));
+  const fresh = cand.filter((i) => confidence(i) == null);
+  const want = Math.max(1, 3 - f.items.length);
+  const add = weak.concat(fresh).slice(0, want);
+  if (!add.length) { alert("Keine passenden Zeichen gefunden – alle ausgewählten Zeichen sind schon sicher. Über „Zeichen wählen…“ können auch andere Gruppen gewählt werden."); return; }
+  f.items = ALL_ITEMS.filter((i) => f.items.includes(i) || add.includes(i));
+  f.on = true;
+  saveState(); renderFocus(); updateTopbar();
+});
+
 /* ----- Individual letter picker ----- */
-let pickerSet = null;
+// opts: { title, groups: [{name, items}], initial: [items], showConfidence, onDone(selectedItems) }
+let picker = null;
 let pickerSel = null;
 
-function openPicker(set) {
-  pickerSet = set;
-  pickerSel = new Set(set.items.filter(isSelected)); // initialised with the current selection
-  $("pickTitle").textContent = set.name;
+function openPicker(opts) {
+  picker = opts;
+  pickerSel = new Set(opts.initial);
+  $("pickTitle").textContent = opts.title;
+  $("pickAll").hidden = !!opts.showConfidence;
+  $("pickLegend").hidden = !opts.showConfidence;
   pickDialog.hidden = false;
+  pickDialog.scrollTop = 0;
   renderPicker();
 }
 
+function pickerItems() { return picker.groups.flatMap((g) => g.items); }
+
 function renderPicker() {
-  const grid = $("pickGrid");
-  grid.innerHTML = "";
-  for (const i of pickerSet.items) {
-    const b = document.createElement("button");
-    b.className = "pick letter-font" + (pickerSel.has(i) ? " on" : "");
-    b.textContent = i;
-    b.setAttribute("aria-pressed", pickerSel.has(i));
-    b.addEventListener("click", () => {
-      if (pickerSel.has(i)) pickerSel.delete(i); else pickerSel.add(i);
-      renderPicker();
-    });
-    grid.appendChild(b);
+  const wrap = $("pickGrid");
+  wrap.innerHTML = "";
+  for (const g of picker.groups) {
+    if (picker.groups.length > 1) {
+      const h = document.createElement("div");
+      h.className = "group-title";
+      h.textContent = g.name;
+      wrap.appendChild(h);
+    }
+    const grid = document.createElement("div");
+    grid.className = "pick-grid";
+    for (const i of g.items) {
+      const b = document.createElement("button");
+      b.className = "pick letter-font" + (pickerSel.has(i) ? " on" : "");
+      b.textContent = i;
+      b.setAttribute("aria-pressed", pickerSel.has(i));
+      if (picker.showConfidence) {
+        const bar = document.createElement("span");
+        bar.className = "pbar";
+        bar.style.background = confColor(confidence(i));
+        b.appendChild(bar);
+      }
+      b.addEventListener("click", () => {
+        if (pickerSel.has(i)) pickerSel.delete(i); else pickerSel.add(i);
+        renderPicker();
+      });
+      grid.appendChild(b);
+    }
+    wrap.appendChild(grid);
   }
-  $("pickCount").textContent = `${pickerSel.size}/${pickerSet.items.length} ausgewählt`;
+  $("pickCount").textContent = picker.showConfidence
+    ? `${pickerSel.size} gewählt – am besten nur 1 bis 3 Zeichen auf einmal`
+    : `${pickerSel.size}/${pickerItems().length} ausgewählt`;
 }
 
-$("pickAll").addEventListener("click", () => { pickerSel = new Set(pickerSet.items); renderPicker(); });
+$("pickAll").addEventListener("click", () => { pickerSel = new Set(pickerItems()); renderPicker(); });
 $("pickNone").addEventListener("click", () => { pickerSel = new Set(); renderPicker(); });
 $("pickCancel").addEventListener("click", () => { pickDialog.hidden = true; });
 $("pickDone").addEventListener("click", () => {
-  setSelected(pickerSet.items, false);
-  setSelected([...pickerSel], true);
   pickDialog.hidden = true;
-  renderSettings();
+  picker.onDone(ALL_ITEMS.filter((i) => pickerSel.has(i)));
 });
 
 /* ----- Data ----- */

@@ -339,3 +339,68 @@ button { font: inherit; color: inherit; touch-action: manipulation; cursor: poin
 /* Unselected letters in the statistics: desaturated */
 .tile.disabled { opacity: 1; filter: saturate(0.15); }
 .tile.disabled .ch, .tile.disabled .meta { opacity: 0.4; }
+
+/* ---------- Learning mode ---------- */
+.pause-hint { white-space: pre-line; }
+.topbar { gap: 8px; }
+.progress { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.focus-badge {
+  border: none; border-radius: 999px;
+  background: color-mix(in srgb, var(--c2) 35%, var(--card));
+  color: var(--fg); padding: 6px 12px; font-size: 1rem;
+  font-family: "Andika", sans-serif;
+  max-width: 45vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.focus-badge[hidden] { display: none; }
+
+.focus-card {
+  background: var(--card); border: 2px solid var(--line);
+  border-radius: 14px; padding: 12px;
+}
+.focus-card.on { border-color: var(--c2); background: color-mix(in srgb, var(--c2) 8%, var(--card)); }
+.switch-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.switch-row small { display: block; color: var(--muted); font-size: 0.85rem; }
+.switch-row input {
+  appearance: none; -webkit-appearance: none; flex: none;
+  width: 52px; height: 30px; border-radius: 999px; background: var(--cnone);
+  position: relative; transition: background 120ms; cursor: pointer;
+}
+.switch-row input::after {
+  content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px;
+  border-radius: 50%; background: #fff; transition: left 120ms; box-shadow: 0 1px 2px rgba(0,0,0,.3);
+}
+.switch-row input:checked { background: var(--right); }
+.switch-row input:checked::after { left: 25px; }
+.switch-row input:disabled { opacity: 0.4; }
+
+.focus-letters { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.focus-letters .note { margin: 0; }
+.focus-tile {
+  position: relative; width: 84px; text-align: center;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--bg);
+  padding: 6px 4px 10px;
+}
+.focus-tile .ch { display: block; font-size: 2.4rem; line-height: 1.1; }
+.focus-tile .meta { display: block; font-size: 0.72rem; color: var(--muted); }
+.focus-tile .fbar { position: absolute; left: 8px; right: 8px; bottom: 5px; height: 4px; border-radius: 2px; background: var(--cnone); overflow: hidden; }
+.focus-tile .fbar i { display: block; height: 100%; }
+.focus-tile .ftx {
+  position: absolute; top: 2px; right: 2px; width: 26px; height: 26px;
+  border: none; background: transparent; color: var(--muted); font-size: 0.9rem; border-radius: 50%;
+}
+.focus-tile.done { border-color: var(--c4); }
+.done-tag { display: block; font-size: 0.7rem; color: var(--c4); font-weight: 600; }
+
+.share-row { display: block; margin: 12px 0 4px; font-size: 0.95rem; }
+.share-row input { display: block; width: 100%; margin-top: 6px; accent-color: var(--next); }
+.mix-bar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--cnone); }
+.mix-new { background: var(--c2); }
+.mix-safe { background: var(--c4); }
+
+.pick { position: relative; }
+.pbar { position: absolute; left: 10px; right: 10px; bottom: 5px; height: 4px; border-radius: 2px; }
+.pick-legend { grid-column: 1 / -1; margin: 0; }
+.btn-plain[hidden], .pick-legend[hidden] { display: none; }
+
+.tile.focus { border: 2px solid var(--c2); }
+.tile.focus::before { content: "★"; position: absolute; top: 1px; left: 4px; font-size: 0.7rem; color: var(--c1); }

@@ -16,6 +16,7 @@
   <main id="app">
     <header class="topbar">
       <span class="progress"><span class="child-name" id="childName"></span> <span id="sessionInfo" aria-live="polite"></span></span>
+      <button class="focus-badge" id="focusBadge" hidden aria-label="Lernmodus aktiv – Einstellungen öffnen"></button>
       <button class="menu-btn" id="menuBtn" aria-label="Menü: Einstellungen und Statistik">☰</button>
     </header>
 
@@ -64,6 +65,7 @@
           <span><i class="sw sw-4"></i>sicher</span>
           <span><i class="sw sw-none"></i>neu</span>
         </div>
+        <p class="note" id="statsFocusNote" hidden>★ = Zeichen im Lernmodus „Neue Buchstaben lernen“.</p>
         <label class="sort-row">Sortierung:
           <select id="sortSelect">
             <option value="alpha">Alphabet</option>
@@ -79,6 +81,26 @@
         <h2>Kind</h2>
         <p class="child-line">Aktuell: <b id="settingsChild"></b></p>
         <button class="btn-plain" id="switchChildBtn">Kind wechseln / verwalten</button>
+
+        <h2 id="focusSection">Neue Buchstaben lernen</h2>
+        <div class="focus-card" id="focusCard">
+          <label class="switch-row">
+            <span><b>Lernmodus</b><small id="focusState"></small></span>
+            <input type="checkbox" id="focusToggle" role="switch">
+          </label>
+          <p class="note">Wenige neue oder schwierige Zeichen werden sehr oft gezeigt. Dazwischen kommen nur Zeichen, die das Kind schon sicher kann – so bleibt die Aufmerksamkeit bei den neuen.</p>
+          <div class="focus-letters" id="focusLetters"></div>
+          <div class="pick-tools">
+            <button class="btn-plain" id="focusPickBtn">Zeichen wählen…</button>
+            <button class="btn-plain" id="focusSuggestBtn">Vorschlagen</button>
+          </div>
+          <label class="share-row">
+            <span>Anteil der neuen Zeichen: <b id="focusShareVal"></b></span>
+            <input type="range" id="focusShare" min="30" max="80" step="10">
+          </label>
+          <div class="mix-bar" id="mixBar" aria-hidden="true"><span class="mix-new"></span><span class="mix-safe"></span></div>
+          <p class="note" id="focusMix"></p>
+        </div>
 
         <h2>Zeichen zum Üben</h2>
         <div id="setList" class="set-list"></div>
@@ -100,10 +122,11 @@
     <div class="sheet">
       <h2 id="pickTitle"></h2>
       <p class="note" id="pickCount"></p>
-      <div class="pick-grid" id="pickGrid"></div>
+      <div id="pickGrid"></div>
       <div class="pick-tools">
         <button class="btn-plain" id="pickAll">Alle</button>
         <button class="btn-plain" id="pickNone">Keine</button>
+        <p class="note pick-legend" id="pickLegend" hidden>Farbiger Strich = wie sicher das Zeichen bisher ist (rot unsicher, grün sicher, grau neu).</p>
       </div>
       <div class="pick-tools">
         <button class="btn-plain" id="pickCancel">Abbrechen</button>
