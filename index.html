@@ -15,7 +15,7 @@
 <body>
   <main id="app">
     <header class="topbar">
-      <span class="progress" id="sessionInfo" aria-live="polite"></span>
+      <span class="progress"><span class="child-name" id="childName"></span> <span id="sessionInfo" aria-live="polite"></span></span>
       <button class="menu-btn" id="menuBtn" aria-label="Menü: Einstellungen und Statistik">☰</button>
     </header>
 
@@ -56,6 +56,7 @@
 
     <div class="menu-body">
       <section class="tab-panel" id="tab-stats">
+        <p class="child-line">Statistik für <b id="statsChild"></b></p>
         <div class="summary" id="summary"></div>
         <div class="legend">
           <span><i class="sw sw-0"></i>unsicher</span>
@@ -75,18 +76,56 @@
       </section>
 
       <section class="tab-panel" id="tab-settings" hidden>
+        <h2>Kind</h2>
+        <p class="child-line">Aktuell: <b id="settingsChild"></b></p>
+        <button class="btn-plain" id="switchChildBtn">Kind wechseln / verwalten</button>
+
         <h2>Zeichen zum Üben</h2>
         <div id="setList" class="set-list"></div>
         <p class="warn" id="setWarn" hidden>Bitte mindestens eine Gruppe auswählen.</p>
 
         <h2>Daten</h2>
         <p class="note">Alle Daten bleiben nur auf diesem Gerät (localStorage). Es gibt keinen Server.</p>
-        <button class="btn-plain danger" id="resetStatsBtn">Statistik zurücksetzen</button>
-        <button class="btn-plain danger" id="resetAllBtn">Alles zurücksetzen (inkl. Einstellungen)</button>
+        <button class="btn-plain danger" id="resetStatsBtn">Statistik dieses Kindes zurücksetzen</button>
+        <button class="btn-plain danger" id="resetAllBtn">Alle Daten löschen (alle Kinder)</button>
 
         <h2>Über</h2>
         <p class="note">Schrift: <a href="https://software.sil.org/andika/" target="_blank" rel="noopener">Andika</a> (SIL, OFL) – eine Leselern-Druckschrift mit einstöckigem a und g, wie in der Grundschule.</p>
       </section>
+    </div>
+  </div>
+
+  <!-- Individual letter picker (above the menu) -->
+  <div class="overlay" id="pickDialog" hidden role="dialog" aria-modal="true" aria-labelledby="pickTitle">
+    <div class="sheet">
+      <h2 id="pickTitle"></h2>
+      <p class="note" id="pickCount"></p>
+      <div class="pick-grid" id="pickGrid"></div>
+      <div class="pick-tools">
+        <button class="btn-plain" id="pickAll">Alle</button>
+        <button class="btn-plain" id="pickNone">Keine</button>
+      </div>
+      <div class="pick-tools">
+        <button class="btn-plain" id="pickCancel">Abbrechen</button>
+        <button class="btn-plain primary" id="pickDone">Übernehmen</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Child profiles (shown at start-up) -->
+  <div class="overlay profiles" id="profileScreen" hidden role="dialog" aria-modal="true" aria-labelledby="profileTitle">
+    <div class="sheet">
+      <div class="menu-head">
+        <h1 id="profileTitle">Wer übt?</h1>
+        <button class="close-btn" id="profileCloseBtn" aria-label="Schließen">✕</button>
+      </div>
+      <div class="profile-list" id="profileList"></div>
+      <form class="profile-add" id="profileAddForm" autocomplete="off">
+        <input type="text" id="profileNameInput" placeholder="Name des Kindes" maxlength="30" aria-label="Name des Kindes">
+        <button type="submit" class="btn-plain primary">Hinzufügen</button>
+      </form>
+      <button class="btn-plain" id="profileEditBtn">Bearbeiten</button>
+      <p class="note">Die Daten aller Kinder bleiben nur auf diesem Gerät.</p>
     </div>
   </div>
 

@@ -5,10 +5,11 @@ const SETS = [
   { id: "upper", name: "Großbuchstaben", items: "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("") },
   { id: "lower", name: "Kleinbuchstaben", items: "abcdefghijklmnopqrstuvwxyz".split("") },
   { id: "umlaut", name: "Umlaute & ß", items: ["Ä", "Ö", "Ü", "ä", "ö", "ü", "ß"] },
-  { id: "diph", name: "Doppellaute (Diphthonge)", items: ["au", "ei", "eu", "äu", "ai"] },
-  { id: "groups", name: "Buchstabengruppen", items: ["ie", "ch", "sch", "ck", "qu", "sp", "st", "pf", "ng", "nk"] },
+  { id: "diph", name: "Doppellaute & qu", items: ["au", "ei", "eu", "äu", "ai", "qu"] },
+  { id: "groups", name: "Buchstabengruppen", items: ["ie", "ch", "sch", "ck", "sp", "st", "pf", "ng", "nk"] },
 ];
-const DEFAULT_SETS = ["upper"];
+const ALL_ITEMS = SETS.flatMap((s) => s.items);
+const DEFAULT_SELECTED = SETS[0].items.slice();
 
 /* ===================== Model parameters ===================== */
 const ALPHA = 0.35;          // EWMA weight of the newest attempt
@@ -20,21 +21,32 @@ const NEW_ITEM_WEIGHT = 2.0;
 const STORAGE_KEY = "lesetrainer.v1";
 
 /* ===================== State / storage ===================== */
-function freshState() {
-  return { version: 1, settings: { sets: DEFAULT_SETS.slice() }, stats: {}, seq: 0, days: {} };
+// state = { version: 2, activeId, profiles: [{ id, name, selected: [items], stats, seq, days }] }
+function newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+
+function newProfile(name) {
+  return { id: newId(), name, selected: DEFAULT_SELECTED.slice(), stats: {}, seq: 0, days: {} };
+}
+
+function freshState() { return { version: 2, activeId: null, profiles: [] }; }
+
+function migrate(s) {
+  if (s && s.version === 2 && Array.isArray(s.profiles)) return s;
+  // v1: single anonymous profile with set-level selection
+  if (s && s.version === 1) {
+    const p = newProfile("Kind 1");
+    const sets = (s.settings && s.settings.sets) || ["upper"];
+    p.selected = SETS.filter((x) => sets.includes(x.id)).flatMap((x) => x.items);
+    p.stats = s.stats || {}; p.seq = s.seq || 0; p.days = s.days || {};
+    return { version: 2, activeId: null, profiles: [p] };
+  }
+  return freshState();
 }
 
 function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return freshState();
-    const s = JSON.parse(raw);
-    const base = freshState();
-    return {
-      ...base, ...s,
-      settings: { ...base.settings, ...(s.settings || {}) },
-      stats: s.stats || {}, days: s.days || {},
-    };
+    return raw ? migrate(JSON.parse(raw)) : freshState();
   } catch (e) {
     return freshState();
   }
@@ -45,6 +57,7 @@ function saveState() {
 }
 
 let state = loadState();
+const profile = () => state.profiles.find((p) => p.id === state.activeId) || null;
 
 /* ===================== Scoring ===================== */
 // Score of one attempt in [0,1]: 0 if wrong; if correct, scaled by how fast it was.
@@ -56,9 +69,7 @@ function attemptScore(correct, ms) {
   return 1 - t * (1 - MIN_SPEED_CREDIT);
 }
 
-function statFor(item) {
-  return state.stats[item];
-}
+function statFor(item) { const p = profile(); return p ? p.stats[item] : undefined; }
 
 // Confidence in [0,1], or null if never seen.
 function confidence(item) {
@@ -70,32 +81,42 @@ function confidence(item) {
 }
 
 function record(item, correct, ms) {
+  const p = profile();
+  if (!p) return;
   ms = Math.min(ms, MAX_COUNTED_MS);
   const score = attemptScore(correct, ms);
-  const st = state.stats[item] || { n: 0, correct: 0, mastery: 0.5, avgMs: null, lastSeq: -1, recent: [] };
+  const st = p.stats[item] || { n: 0, correct: 0, mastery: 0.5, avgMs: null, lastSeq: -1, recent: [] };
   st.mastery = st.n === 0 ? score : (1 - ALPHA) * st.mastery + ALPHA * score;
   st.n += 1;
   if (correct) st.correct += 1;
   if (correct) st.avgMs = st.avgMs == null ? ms : Math.round(0.7 * st.avgMs + 0.3 * ms);
   st.recent = (st.recent || []).concat(correct ? 1 : 0).slice(-10);
-  state.seq += 1;
-  st.lastSeq = state.seq;
-  state.stats[item] = st;
+  p.seq += 1;
+  st.lastSeq = p.seq;
+  p.stats[item] = st;
 
   const day = new Date().toISOString().slice(0, 10);
-  const d = state.days[day] || { n: 0, correct: 0 };
+  const d = p.days[day] || { n: 0, correct: 0 };
   d.n += 1; if (correct) d.correct += 1;
-  state.days[day] = d;
+  p.days[day] = d;
   saveState();
 }
 
 /* ===================== Selection ===================== */
+function isSelected(item) { const p = profile(); return !!p && p.selected.includes(item); }
+
 function activeItems() {
-  const out = [];
-  for (const set of SETS) {
-    if (state.settings.sets.includes(set.id)) out.push(...set.items);
-  }
-  return [...new Set(out)];
+  const p = profile();
+  if (!p) return [];
+  return ALL_ITEMS.filter((i) => p.selected.includes(i));
+}
+
+function setSelected(items, on) {
+  const p = profile();
+  const sel = new Set(p.selected);
+  for (const i of items) { if (on) sel.add(i); else sel.delete(i); }
+  p.selected = ALL_ITEMS.filter((i) => sel.has(i));
+  saveState();
 }
 
 function weightFor(item) {
@@ -105,7 +126,7 @@ function weightFor(item) {
   // Uncertain items get much higher weight; well-known ones still appear occasionally.
   let w = 0.12 + 3.0 * Math.pow(1 - c, 2);
   // Spacing: an item not seen for a while gets a small boost.
-  const since = state.seq - st.lastSeq;
+  const since = profile().seq - st.lastSeq;
   w += Math.min(since / 60, 0.4);
   return w;
 }
@@ -127,12 +148,14 @@ function pickNext() {
   return pool[pool.length - 1];
 }
 
-/* ===================== UI ===================== */
+/* ===================== UI: training ===================== */
 const $ = (id) => document.getElementById(id);
 const pauseScreen = $("pauseScreen");
 const taskScreen = $("taskScreen");
 const letterEl = $("letter");
 const menu = $("menu");
+const profileScreen = $("profileScreen");
+const pickDialog = $("pickDialog");
 
 let current = null;
 let shownAt = 0;
@@ -144,7 +167,9 @@ let sessionCorrect = 0;
 function locked() { return performance.now() < lockUntil; }
 function lock(ms) { lockUntil = performance.now() + ms; }
 
-function updateSessionInfo() {
+function updateTopbar() {
+  const p = profile();
+  $("childName").textContent = p ? p.name : "";
   $("sessionInfo").textContent = sessionCount ? `${sessionCorrect} / ${sessionCount}` : "";
 }
 
@@ -157,7 +182,10 @@ function showPause(prevItem) {
     $("pauseHint").textContent = "";
   } else {
     $("pausePrev").hidden = true;
-    $("pauseHint").textContent = activeItems().length ? "Bereit?" : "Bitte im Menü Zeichen auswählen.";
+    const p = profile();
+    $("pauseHint").textContent = !activeItems().length
+      ? "Bitte im Menü Zeichen auswählen."
+      : p ? `Bereit, ${p.name}?` : "Bereit?";
   }
   lock(350);
 }
@@ -181,10 +209,10 @@ function mark(correct) {
   if (!current || locked() || taskScreen.hidden) return;
   const ms = performance.now() - shownAt;
   // If the app was in the background or the menu was opened, the time is meaningless:
-  // count correctness but treat the time as slow-neutral.
+  // count correctness but treat the time as slow.
   record(current, correct, interrupted ? SLOW_MS : ms);
   sessionCount += 1; if (correct) sessionCorrect += 1;
-  updateSessionInfo();
+  updateTopbar();
   if (navigator.vibrate) navigator.vibrate(15);
   const prev = current;
   current = null;
@@ -199,12 +227,94 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) inter
 
 // Keyboard support (desktop testing): Space/Enter = next, R/→ = right, F/← = wrong
 document.addEventListener("keydown", (e) => {
+  if (!profileScreen.hidden || !pickDialog.hidden) return;
   if (!menu.hidden) { if (e.key === "Escape") closeMenu(); return; }
   if (!pauseScreen.hidden && (e.key === " " || e.key === "Enter")) { e.preventDefault(); if (!locked()) showTask(); }
   else if (!taskScreen.hidden) {
     if (e.key === "r" || e.key === "ArrowRight") mark(true);
     if (e.key === "f" || e.key === "ArrowLeft") mark(false);
   }
+});
+
+/* ===================== Profiles ===================== */
+let profileEditMode = false;
+
+function openProfiles() {
+  interrupted = true;
+  menu.hidden = true;
+  profileScreen.hidden = false;
+  profileEditMode = false;
+  renderProfiles();
+}
+
+function activateProfile(id) {
+  state.activeId = id;
+  saveState();
+  sessionCount = sessionCorrect = 0;
+  lastItems = [];
+  current = null;
+  profileScreen.hidden = true;
+  updateTopbar();
+  showPause(null);
+}
+
+function renderProfiles() {
+  const list = $("profileList");
+  list.innerHTML = "";
+  const hasProfiles = state.profiles.length > 0;
+  $("profileTitle").textContent = hasProfiles ? (profileEditMode ? "Kinder verwalten" : "Wer übt?") : "Erstes Kind anlegen";
+  $("profileEditBtn").hidden = !hasProfiles;
+  $("profileEditBtn").textContent = profileEditMode ? "Fertig" : "Bearbeiten";
+  $("profileAddForm").hidden = hasProfiles && !profileEditMode;
+  $("profileCloseBtn").hidden = !profile();
+
+  for (const p of state.profiles) {
+    const row = document.createElement("div");
+    row.className = "profile-row" + (p.id === state.activeId ? " current" : "");
+    const total = Object.values(p.stats).reduce((a, s) => a + (s.n || 0), 0);
+    if (profileEditMode) {
+      const input = document.createElement("input");
+      input.type = "text"; input.value = p.name; input.maxLength = 30;
+      input.setAttribute("aria-label", "Name");
+      input.addEventListener("change", () => {
+        const v = input.value.trim();
+        if (v) { p.name = v; saveState(); updateTopbar(); } else input.value = p.name;
+      });
+      const del = document.createElement("button");
+      del.className = "profile-del"; del.textContent = "Löschen";
+      del.addEventListener("click", () => {
+        if (!confirm(`„${p.name}“ mit allen Statistiken löschen?`)) return;
+        state.profiles = state.profiles.filter((x) => x.id !== p.id);
+        if (state.activeId === p.id) state.activeId = null;
+        saveState();
+        updateTopbar();
+        if (!state.profiles.length) profileEditMode = false;
+        renderProfiles();
+      });
+      row.append(input, del);
+    } else {
+      const btn = document.createElement("button");
+      btn.className = "profile-pick";
+      btn.innerHTML = `<span class="pname"></span><span class="pmeta">${total} Mal geübt · ${p.selected.length} Zeichen</span>`;
+      btn.querySelector(".pname").textContent = p.name;
+      btn.addEventListener("click", () => activateProfile(p.id));
+      row.append(btn);
+    }
+    list.appendChild(row);
+  }
+}
+
+$("profileEditBtn").addEventListener("click", () => { profileEditMode = !profileEditMode; renderProfiles(); });
+$("profileCloseBtn").addEventListener("click", () => { profileScreen.hidden = true; });
+$("profileAddForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const name = $("profileNameInput").value.trim();
+  if (!name) return;
+  const p = newProfile(name);
+  state.profiles.push(p);
+  saveState();
+  $("profileNameInput").value = "";
+  if (!profileEditMode) activateProfile(p.id); else renderProfiles();
 });
 
 /* ===================== Menu ===================== */
@@ -216,8 +326,8 @@ function openMenu(tab) {
 
 function closeMenu() {
   menu.hidden = true;
-  // If the selection changed and the current item is no longer active, go back to pause.
-  if (!taskScreen.hidden && current && !activeItems().includes(current)) { current = null; showPause(null); }
+  // If the current item is no longer selected, go back to the pause screen.
+  if (!taskScreen.hidden && current && !isSelected(current)) { current = null; showPause(null); }
   if (!pauseScreen.hidden && $("pausePrev").hidden) showPause(null);
 }
 
@@ -236,6 +346,7 @@ $("menuBtn").addEventListener("click", () => openMenu("stats"));
 $("closeMenuBtn").addEventListener("click", closeMenu);
 document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => selectTab(b.dataset.tab)));
 $("sortSelect").addEventListener("change", renderStats);
+$("switchChildBtn").addEventListener("click", openProfiles);
 
 function confColor(c) {
   if (c == null) return "var(--cnone)";
@@ -246,33 +357,34 @@ function confColor(c) {
 function fmtSec(ms) { return ms == null ? "–" : (ms / 1000).toFixed(1).replace(".", ",") + " s"; }
 
 function renderStats() {
-  const allItems = [...new Set(SETS.flatMap((s) => s.items))];
-  const seen = allItems.filter((i) => statFor(i) && statFor(i).n);
+  const p = profile();
+  $("statsChild").textContent = p.name;
+  const seen = ALL_ITEMS.filter((i) => statFor(i) && statFor(i).n);
   const total = seen.reduce((a, i) => a + statFor(i).n, 0);
   const correct = seen.reduce((a, i) => a + statFor(i).correct, 0);
-  const today = state.days[new Date().toISOString().slice(0, 10)] || { n: 0, correct: 0 };
+  const today = p.days[new Date().toISOString().slice(0, 10)] || { n: 0, correct: 0 };
   const active = activeItems();
   const secure = active.filter((i) => (confidence(i) ?? 0) >= 0.8).length;
 
   $("summary").innerHTML = `
     <div class="stat-box"><b>${today.n}</b><span>heute geübt</span></div>
     <div class="stat-box"><b>${total ? Math.round((100 * correct) / total) : 0}%</b><span>richtig (gesamt)</span></div>
-    <div class="stat-box"><b>${secure}/${active.length}</b><span>sicher (aktiv)</span></div>`;
+    <div class="stat-box"><b>${secure}/${active.length}</b><span>sicher (ausgewählt)</span></div>`;
 
   const sort = $("sortSelect").value;
   const groups = $("statGroups");
   groups.innerHTML = "";
   for (const set of SETS) {
     const items = set.items.slice();
-    const isActive = state.settings.sets.includes(set.id);
+    const nSel = items.filter(isSelected).length;
     const anySeen = items.some((i) => statFor(i) && statFor(i).n);
-    if (!isActive && !anySeen) continue;
+    if (!nSel && !anySeen) continue;
     if (sort === "conf") items.sort((a, b) => (confidence(a) ?? 0.5) - (confidence(b) ?? 0.5));
     else if (sort === "count") items.sort((a, b) => ((statFor(b) || {}).n || 0) - ((statFor(a) || {}).n || 0));
 
     const title = document.createElement("div");
     title.className = "group-title";
-    title.innerHTML = `<span></span><small>${isActive ? "aktiv" : "nicht aktiv"}</small>`;
+    title.innerHTML = `<span></span><small>${nSel}/${items.length} ausgewählt</small>`;
     title.firstChild.textContent = set.name;
     groups.appendChild(title);
 
@@ -282,66 +394,123 @@ function renderStats() {
       const st = statFor(item);
       const c = confidence(item);
       const tile = document.createElement("div");
-      tile.className = "tile" + (isActive ? "" : " disabled");
+      tile.className = "tile" + (isSelected(item) ? "" : " disabled");
       const meta = st && st.n
         ? `${Math.round(c * 100)}% · ${st.correct}/${st.n}<br>⌀ ${fmtSec(st.avgMs)}`
         : "neu<br>&nbsp;";
       tile.innerHTML = `<span class="ch letter-font"></span><span class="meta">${meta}</span>` +
         `<span class="bar" style="background:${confColor(c)}"></span>`;
       tile.querySelector(".ch").textContent = item;
-      tile.title = st && st.n ? `Letzte Versuche: ${st.recent.map((x) => (x ? "✓" : "✗")).join(" ")}` : "noch nicht geübt";
+      tile.title = (isSelected(item) ? "" : "(nicht ausgewählt) ") +
+        (st && st.n ? `Letzte Versuche: ${st.recent.map((x) => (x ? "✓" : "✗")).join(" ")}` : "noch nicht geübt");
       grid.appendChild(tile);
     }
     groups.appendChild(grid);
   }
+  if (!groups.children.length) groups.innerHTML = `<p class="note">Noch keine Zeichen ausgewählt.</p>`;
 }
 
 function renderSettings() {
+  const p = profile();
+  $("settingsChild").textContent = p.name;
   const list = $("setList");
   list.innerHTML = "";
   for (const set of SETS) {
-    const label = document.createElement("label");
-    label.className = "set-item";
-    const cb = document.createElement("input");
-    cb.type = "checkbox";
-    cb.checked = state.settings.sets.includes(set.id);
-    cb.addEventListener("change", () => {
-      const sets = new Set(state.settings.sets);
-      if (cb.checked) sets.add(set.id); else sets.delete(set.id);
-      state.settings.sets = SETS.map((s) => s.id).filter((id) => sets.has(id));
-      saveState();
-      $("setWarn").hidden = state.settings.sets.length > 0;
+    const nSel = set.items.filter(isSelected).length;
+    const mode = nSel === 0 ? "none" : nSel === set.items.length ? "all" : "custom";
+    const box = document.createElement("div");
+    box.className = "set-item";
+    box.innerHTML = `
+      <div class="set-head"><span class="set-name"></span><small class="set-count">${nSel}/${set.items.length}</small></div>
+      <div class="set-preview letter-font"></div>
+      <div class="seg" role="group">
+        <button data-m="all">Alle</button><button data-m="none">Keine</button><button data-m="custom">Auswahl…</button>
+      </div>`;
+    box.querySelector(".set-name").textContent = set.name;
+    const prev = box.querySelector(".set-preview");
+    for (const i of set.items) {
+      const s = document.createElement("span");
+      s.textContent = i;
+      if (!isSelected(i)) s.className = "off";
+      prev.append(s, " ");
+    }
+    box.querySelectorAll(".seg button").forEach((b) => {
+      b.classList.toggle("on", b.dataset.m === mode);
+      b.addEventListener("click", () => {
+        if (b.dataset.m === "all") { setSelected(set.items, true); renderSettings(); }
+        else if (b.dataset.m === "none") { setSelected(set.items, false); renderSettings(); }
+        else openPicker(set);
+      });
     });
-    const text = document.createElement("div");
-    text.innerHTML = `<span class="set-name"></span><span class="set-preview letter-font"></span>`;
-    text.querySelector(".set-name").textContent = set.name;
-    text.querySelector(".set-preview").textContent = set.items.join(" ");
-    label.append(cb, text);
-    list.appendChild(label);
+    list.appendChild(box);
   }
-  $("setWarn").hidden = state.settings.sets.length > 0;
+  $("setWarn").hidden = activeItems().length > 0;
 }
 
+/* ----- Individual letter picker ----- */
+let pickerSet = null;
+let pickerSel = null;
+
+function openPicker(set) {
+  pickerSet = set;
+  pickerSel = new Set(set.items.filter(isSelected)); // initialised with the current selection
+  $("pickTitle").textContent = set.name;
+  pickDialog.hidden = false;
+  renderPicker();
+}
+
+function renderPicker() {
+  const grid = $("pickGrid");
+  grid.innerHTML = "";
+  for (const i of pickerSet.items) {
+    const b = document.createElement("button");
+    b.className = "pick letter-font" + (pickerSel.has(i) ? " on" : "");
+    b.textContent = i;
+    b.setAttribute("aria-pressed", pickerSel.has(i));
+    b.addEventListener("click", () => {
+      if (pickerSel.has(i)) pickerSel.delete(i); else pickerSel.add(i);
+      renderPicker();
+    });
+    grid.appendChild(b);
+  }
+  $("pickCount").textContent = `${pickerSel.size}/${pickerSet.items.length} ausgewählt`;
+}
+
+$("pickAll").addEventListener("click", () => { pickerSel = new Set(pickerSet.items); renderPicker(); });
+$("pickNone").addEventListener("click", () => { pickerSel = new Set(); renderPicker(); });
+$("pickCancel").addEventListener("click", () => { pickDialog.hidden = true; });
+$("pickDone").addEventListener("click", () => {
+  setSelected(pickerSet.items, false);
+  setSelected([...pickerSel], true);
+  pickDialog.hidden = true;
+  renderSettings();
+});
+
+/* ----- Data ----- */
 $("resetStatsBtn").addEventListener("click", () => {
-  if (!confirm("Gesamte Statistik löschen? Die Einstellungen bleiben erhalten.")) return;
-  state.stats = {}; state.seq = 0; state.days = {};
-  sessionCount = sessionCorrect = 0; updateSessionInfo();
+  const p = profile();
+  if (!confirm(`Statistik von „${p.name}“ löschen? Die Auswahl bleibt erhalten.`)) return;
+  p.stats = {}; p.seq = 0; p.days = {};
+  sessionCount = sessionCorrect = 0; updateTopbar();
   saveState();
   selectTab("stats");
 });
 
 $("resetAllBtn").addEventListener("click", () => {
-  if (!confirm("Alle Daten und Einstellungen löschen?")) return;
+  if (!confirm("Wirklich ALLE Daten löschen – alle Kinder, Statistiken und Einstellungen?")) return;
   try { localStorage.removeItem(STORAGE_KEY); } catch (e) { /* ignore */ }
   state = freshState();
-  sessionCount = sessionCorrect = 0; updateSessionInfo();
+  sessionCount = sessionCorrect = 0;
   lastItems = [];
   current = null;
   saveState();
+  updateTopbar();
   menu.hidden = true;
   showPause(null);
+  openProfiles();
 });
 
 /* ===================== Start ===================== */
 showPause(null);
-updateSessionInfo();
+updateTopbar();
+openProfiles();
