@@ -8,6 +8,22 @@ const SETS = [
   { id: "diph", name: "Doppellaute & qu", items: ["au", "ei", "eu", "äu", "ai", "qu"] },
   { id: "groups", name: "Buchstabengruppen", items: ["ie", "ch", "sch", "ck", "sp", "st", "pf", "ng", "nk"] },
 ];
+/* ===================== Fonts ===================== */
+const FONTS = [
+  { id: "gs", name: "Grundschrift (kräftig)", family: '"Grundschrift"', weight: 700,
+    desc: "Deutsche Grundschul-Druckschrift (Christian Urff): l mit Bogen unten, rundes a ohne Schwung, I ohne Querstriche." },
+  { id: "gs-light", name: "Grundschrift (dünn)", family: '"Grundschrift"', weight: 400,
+    desc: "Wie oben, mit dünnerem Strich." },
+  { id: "abeezee", name: "ABeeZee", family: '"ABeeZee"', weight: 400,
+    desc: "Kinder-Lernschrift von Anja Meiners: l mit Bogen, rundes a, etwas kräftiger und breiter." },
+  { id: "andika", name: "Andika", family: '"Andika"', weight: 400, feat: '"cv39" 1',
+    desc: "Leselernschrift von SIL, hier mit l mit Bogen. Das a hat einen kleinen Schwung, das I Querstriche." },
+  { id: "atkinson", name: "Atkinson Hyperlegible", family: '"Atkinson Hyperlegible Next"', weight: 500,
+    desc: "Besonders gut unterscheidbare Buchschrift: zweistöckiges a wie in Büchern, l mit Bogen, I mit Querstrichen." },
+];
+const DEFAULT_FONT = "gs";
+const FONT_SAMPLE = "I l a ä g A ß";
+
 const ALL_ITEMS = SETS.flatMap((s) => s.items);
 const DEFAULT_SELECTED = SETS[0].items.slice();
 
@@ -27,7 +43,7 @@ const FALLBACK_SAFE = 4;     // learning mode without safe letters: use this man
 function newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 
 function newProfile(name) {
-  return { id: newId(), name, selected: DEFAULT_SELECTED.slice(), stats: {}, seq: 0, days: {}, focus: defaultFocus() };
+  return { id: newId(), name, selected: DEFAULT_SELECTED.slice(), stats: {}, seq: 0, days: {}, focus: defaultFocus(), font: DEFAULT_FONT };
 }
 
 function defaultFocus() { return { on: false, items: [], share: 0.6 }; }
@@ -36,7 +52,10 @@ function freshState() { return { version: 2, activeId: null, profiles: [] }; }
 
 function migrate(s) {
   if (s && s.version === 2 && Array.isArray(s.profiles)) {
-    for (const p of s.profiles) p.focus = { ...defaultFocus(), ...(p.focus || {}) };
+    for (const p of s.profiles) {
+      p.focus = { ...defaultFocus(), ...(p.focus || {}) };
+      if (!FONTS.some((f) => f.id === p.font)) p.font = DEFAULT_FONT;
+    }
     return s;
   }
   // v1: single anonymous profile with set-level selection
@@ -206,7 +225,17 @@ let sessionCorrect = 0;
 function locked() { return performance.now() < lockUntil; }
 function lock(ms) { lockUntil = performance.now() + ms; }
 
+function applyFont() {
+  const p = profile();
+  const f = FONTS.find((x) => x.id === (p && p.font)) || FONTS[0];
+  const root = document.documentElement.style;
+  root.setProperty("--letter-font", f.family);
+  root.setProperty("--letter-weight", f.weight);
+  root.setProperty("--letter-feat", f.feat || "normal");
+}
+
 function updateTopbar() {
+  applyFont();
   const p = profile();
   $("childName").textContent = p ? p.name : "";
   $("sessionInfo").textContent = sessionCount ? `${sessionCorrect} / ${sessionCount}` : "";
@@ -498,6 +527,31 @@ function renderSettings() {
   }
   $("setWarn").hidden = activeItems().length > 0;
   renderFocus();
+  renderFonts();
+}
+
+function renderFonts() {
+  const p = profile();
+  const list = $("fontList");
+  list.innerHTML = "";
+  for (const f of FONTS) {
+    const label = document.createElement("label");
+    label.className = "font-item" + (p.font === f.id ? " on" : "");
+    const rb = document.createElement("input");
+    rb.type = "radio"; rb.name = "font"; rb.checked = p.font === f.id;
+    rb.addEventListener("change", () => { p.font = f.id; saveState(); applyFont(); renderFonts(); });
+    const text = document.createElement("div");
+    text.innerHTML = `<span class="fname"></span><span class="fsample"></span><span class="fdesc"></span>`;
+    text.querySelector(".fname").textContent = f.name;
+    const sample = text.querySelector(".fsample");
+    sample.textContent = FONT_SAMPLE;
+    sample.style.fontFamily = f.family + ", sans-serif";
+    sample.style.fontWeight = f.weight;
+    sample.style.fontFeatureSettings = f.feat || "normal";
+    text.querySelector(".fdesc").textContent = f.desc;
+    label.append(rb, text);
+    list.appendChild(label);
+  }
 }
 
 /* ----- Learning mode ("Neue Buchstaben lernen") ----- */

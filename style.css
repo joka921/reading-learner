@@ -1,10 +1,8 @@
-@font-face {
-  font-family: "Andika";
-  src: url("fonts/Andika-Regular.ttf") format("truetype");
-  font-weight: 400;
-  font-style: normal;
-  font-display: block;
-}
+@font-face { font-family: "Grundschrift"; src: url("fonts/Grundschrift-Regular.woff2") format("woff2"); font-weight: 400; font-display: block; }
+@font-face { font-family: "Grundschrift"; src: url("fonts/Grundschrift-Bold.woff2") format("woff2"); font-weight: 700; font-display: block; }
+@font-face { font-family: "ABeeZee"; src: url("fonts/ABeeZee-Regular.ttf") format("truetype"); font-weight: 400; font-display: block; }
+@font-face { font-family: "Andika"; src: url("fonts/Andika-Regular.ttf") format("truetype"); font-weight: 400; font-display: block; }
+@font-face { font-family: "Atkinson Hyperlegible Next"; src: url("fonts/AtkinsonHyperlegibleNext-Medium.woff2") format("woff2"); font-weight: 500; font-display: block; }
 
 :root {
   --bg: #fbf8f1;
@@ -53,7 +51,11 @@ html, body {
 
 button { font: inherit; color: inherit; touch-action: manipulation; cursor: pointer; }
 
-.letter-font { font-family: "Andika", sans-serif; font-weight: 400; }
+.letter-font {
+  font-family: var(--letter-font, "Grundschrift"), sans-serif;
+  font-weight: var(--letter-weight, 700);
+  font-feature-settings: var(--letter-feat, normal);
+}
 
 #app {
   height: 100vh;
@@ -102,7 +104,7 @@ button { font: inherit; color: inherit; touch-action: manipulation; cursor: poin
 .letter {
   line-height: 1;
   font-size: min(78vw, 52dvh, 420px);
-  /* Optical centering: Andika has generous descender space */
+  /* Optical centering: leave room for descenders */
   padding-bottom: 0.08em;
   white-space: nowrap;
 }
@@ -348,7 +350,7 @@ button { font: inherit; color: inherit; touch-action: manipulation; cursor: poin
   border: none; border-radius: 999px;
   background: color-mix(in srgb, var(--c2) 35%, var(--card));
   color: var(--fg); padding: 6px 12px; font-size: 1rem;
-  font-family: "Andika", sans-serif;
+  font-family: var(--letter-font, "Grundschrift"), sans-serif;
   max-width: 45vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .focus-badge[hidden] { display: none; }
@@ -404,3 +406,15 @@ button { font: inherit; color: inherit; touch-action: manipulation; cursor: poin
 
 .tile.focus { border: 2px solid var(--c2); }
 .tile.focus::before { content: "★"; position: absolute; top: 1px; left: 4px; font-size: 0.7rem; color: var(--c1); }
+
+/* ---------- Font chooser ---------- */
+.font-list { display: flex; flex-direction: column; gap: 8px; }
+.font-item {
+  display: flex; align-items: center; gap: 12px;
+  background: var(--card); border: 2px solid var(--line); border-radius: 12px; padding: 10px 12px;
+}
+.font-item.on { border-color: var(--next); }
+.font-item input { width: 22px; height: 22px; accent-color: var(--next); flex: none; }
+.font-item .fname { font-weight: 600; }
+.font-item .fsample { display: block; font-size: 2.1rem; line-height: 1.2; margin: 2px 0; }
+.font-item .fdesc { display: block; color: var(--muted); font-size: 0.82rem; line-height: 1.35; }

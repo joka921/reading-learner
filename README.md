@@ -16,5 +16,12 @@ A small, mobile-first web app (plain HTML/CSS/JS, no server, no build step) for 
 
 Keyboard (desktop): Space/Enter = next, → or R = correct, ← or F = wrong.
 
-## Font
-Letters use [Andika](https://software.sil.org/andika/) (SIL Open Font License, see `fonts/OFL.txt`), a print font designed for beginning readers with single-storey *a* and *g*, close to the German primary-school *Druckschrift*. The official German school fonts (Grundschrift / Schulausgangsschrift / Fibel fonts) are not freely redistributable.
+## Fonts
+Selectable per child (Menu → Einstellungen → Schrift). All fonts are bundled in `fonts/`:
+
+| Font | License | Notes |
+|---|---|---|
+| [Grundschrift](https://fontlibrary.org/en/font/grundschrift) by Christian Urff (default, bold or regular) | CC BY 3.0 | German primary-school print style: *l* with tail, round *a*, plain *I*. Subset + WOFF2. |
+| [ABeeZee](https://github.com/googlefonts/abeezee) by Anja Meiners | OFL | Children's learning font: *l* with tail, round *a*. Unmodified. |
+| [Andika](https://software.sil.org/andika/) by SIL | OFL | Uses OpenType feature `cv39` (tailed *l*). Unmodified. |
+| [Atkinson Hyperlegible Next](https://github.com/googlefonts/atkinson-hyperlegible-next) | OFL | Book-style double-storey *a*. Instanced at weight 500, subset + WOFF2. |
