@@ -15,17 +15,18 @@
 <body>
   <main id="app">
     <header class="topbar">
-      <span class="progress"><span class="child-name" id="childName"></span> <span id="sessionInfo" aria-live="polite"></span></span>
+      <span class="progress"><span class="child-name letter-font" id="childName"></span> <span id="sessionInfo" aria-live="polite"></span></span>
       <button class="focus-badge" id="focusBadge" hidden aria-label="Lernmodus aktiv – Einstellungen öffnen"></button>
+      <button class="mode-btn" id="modeBtn" aria-label="Wörter-Modus"></button>
       <button class="menu-btn" id="menuBtn" aria-label="Menü: Einstellungen und Statistik">☰</button>
     </header>
 
     <!-- Pause screen (neutral, shown initially and after every marking) -->
-    <section class="screen" id="pauseScreen">
+    <section class="screen letter-font" id="pauseScreen">
       <div class="pause-body">
         <div class="pause-prev" id="pausePrev" hidden>
           <span class="pause-prev-label">zuletzt</span>
-          <span class="pause-prev-letter letter-font" id="pausePrevLetter"></span>
+          <span class="pause-prev-letter" id="pausePrevLetter"></span>
         </div>
         <p class="pause-hint" id="pauseHint">Bereit?</p>
       </div>
@@ -37,10 +38,23 @@
       <div class="letter-stage">
         <span class="letter letter-font" id="letter"></span>
       </div>
-      <div class="mark-buttons">
-        <button class="btn btn-wrong" id="wrongBtn" aria-label="Falsch gelesen"><span class="sym">✗</span><span class="lbl">falsch</span></button>
-        <button class="btn btn-right" id="rightBtn" aria-label="Richtig gelesen"><span class="sym">✓</span><span class="lbl">richtig</span></button>
+      <!-- Discreet marking: short tap = correct, hold 1 s = wrong -->
+      <button class="mark-btn" id="markBtn" aria-label="Kurz tippen: richtig. Eine Sekunde halten: falsch."><span class="mark-fill" id="markFill"></span></button>
+    </section>
+
+    <!-- Word mode: the adult types a word, shown as large as possible on one line -->
+    <section class="screen" id="wordScreen" hidden>
+      <div class="word-stage" id="wordStage">
+        <span class="word letter-font" id="wordText"></span>
+        <p class="word-empty letter-font" id="wordEmpty">✎</p>
       </div>
+      <form class="word-form" id="wordForm" hidden autocomplete="off">
+        <input type="text" id="wordInput" placeholder="Wort eingeben" maxlength="40"
+               autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-label="Wort">
+        <button type="submit" class="btn-plain primary">Zeigen</button>
+        <div class="word-recent" id="wordRecent"></div>
+      </form>
+      <button class="word-edit" id="wordEditBtn" aria-label="Wort eingeben">✎</button>
     </section>
   </main>
 

@@ -43,7 +43,7 @@ const FALLBACK_SAFE = 4;     // learning mode without safe letters: use this man
 function newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 
 function newProfile(name) {
-  return { id: newId(), name, selected: DEFAULT_SELECTED.slice(), stats: {}, seq: 0, days: {}, focus: defaultFocus(), font: DEFAULT_FONT };
+  return { id: newId(), name, selected: DEFAULT_SELECTED.slice(), stats: {}, seq: 0, days: {}, focus: defaultFocus(), font: DEFAULT_FONT, customSel: {}, words: [] };
 }
 
 function defaultFocus() { return { on: false, items: [], share: 0.6 }; }
@@ -55,6 +55,8 @@ function migrate(s) {
     for (const p of s.profiles) {
       p.focus = { ...defaultFocus(), ...(p.focus || {}) };
       if (!FONTS.some((f) => f.id === p.font)) p.font = DEFAULT_FONT;
+      p.customSel = p.customSel || {};
+      p.words = p.words || [];
     }
     return s;
   }
@@ -276,29 +278,63 @@ function showTask() {
   requestAnimationFrame(() => requestAnimationFrame(() => { shownAt = performance.now(); }));
 }
 
-function mark(correct) {
+function mark(correct, at) {
   if (!current || locked() || taskScreen.hidden) return;
-  const ms = performance.now() - shownAt;
+  const ms = (at ?? performance.now()) - shownAt;
   // If the app was in the background or the menu was opened, the time is meaningless:
   // count correctness but treat the time as slow.
   record(current, correct, interrupted ? SLOW_MS : ms);
   sessionCount += 1; if (correct) sessionCorrect += 1;
   updateTopbar();
-  if (navigator.vibrate) navigator.vibrate(15);
+  if (correct && navigator.vibrate) navigator.vibrate(15);
   const prev = current;
   current = null;
   showPause(prev);
 }
 
 $("nextBtn").addEventListener("click", () => { if (!locked()) showTask(); });
-$("rightBtn").addEventListener("click", () => mark(true));
-$("wrongBtn").addEventListener("click", () => mark(false));
+// One discreet button: short tap = correct, hold for HOLD_MS = wrong.
+// The response time is taken at the moment the finger goes down.
+const HOLD_MS = 1000;
+const markBtn = $("markBtn");
+let press = null; // { id, t, timer }
+
+function endPress() {
+  if (press) clearTimeout(press.timer);
+  press = null;
+  markBtn.classList.remove("holding");
+}
+
+markBtn.addEventListener("pointerdown", (e) => {
+  if (press || locked()) return;
+  e.preventDefault();
+  try { markBtn.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+  const t = performance.now();
+  press = {
+    id: e.pointerId, t,
+    timer: setTimeout(() => {
+      const at = press.t;
+      endPress();
+      if (navigator.vibrate) navigator.vibrate([30, 60, 30]);
+      mark(false, at);
+    }, HOLD_MS),
+  };
+  markBtn.classList.add("holding");
+});
+markBtn.addEventListener("pointerup", (e) => {
+  if (!press || e.pointerId !== press.id) return;
+  const at = press.t;
+  endPress();
+  mark(true, at);
+});
+markBtn.addEventListener("pointercancel", endPress);
+markBtn.addEventListener("contextmenu", (e) => e.preventDefault());
 
 document.addEventListener("visibilitychange", () => { if (document.hidden) interrupted = true; });
 
 // Keyboard support (desktop testing): Space/Enter = next, R/→ = right, F/← = wrong
 document.addEventListener("keydown", (e) => {
-  if (!profileScreen.hidden || !pickDialog.hidden) return;
+  if (!profileScreen.hidden || !pickDialog.hidden || !wordScreen.hidden) return;
   if (!menu.hidden) { if (e.key === "Escape") closeMenu(); return; }
   if (!pauseScreen.hidden && (e.key === " " || e.key === "Enter")) { e.preventDefault(); if (!locked()) showTask(); }
   else if (!taskScreen.hidden) {
@@ -306,6 +342,108 @@ document.addEventListener("keydown", (e) => {
     if (e.key === "f" || e.key === "ArrowLeft") mark(false);
   }
 });
+
+/* ===================== Word mode ===================== */
+const wordScreen = $("wordScreen");
+const wordText = $("wordText");
+let mode = "letters";
+let currentWord = "";
+
+function updateModeBtn() {
+  $("modeBtn").textContent = mode === "letters" ? "Wort" : "Abc";
+  $("modeBtn").setAttribute("aria-label", mode === "letters" ? "Zum Wörter-Modus wechseln" : "Zurück zu den Buchstaben");
+}
+
+function setMode(m) {
+  mode = m;
+  updateModeBtn();
+  endPress();
+  if (m === "words") {
+    interrupted = true;
+    current = null;
+    pauseScreen.hidden = true;
+    taskScreen.hidden = true;
+    wordScreen.hidden = false;
+    $("sessionInfo").hidden = true;
+    $("focusBadge").hidden = true;
+    renderWord();
+    if (!currentWord) openWordEditor();
+  } else {
+    closeWordEditor();
+    wordScreen.hidden = true;
+    $("sessionInfo").hidden = false;
+    updateTopbar();
+    showPause(null);
+  }
+}
+
+// Render the word as large as possible on a single line.
+function fitWord() {
+  if (wordScreen.hidden || !currentWord) return;
+  const stage = $("wordStage");
+  const W = stage.clientWidth * 0.94;
+  const H = stage.clientHeight * 0.8;
+  wordText.style.fontSize = "100px";
+  const w = wordText.scrollWidth || 1;
+  const size = Math.max(16, Math.min((100 * W) / w, H / 1.2));
+  wordText.style.fontSize = size + "px";
+}
+
+function renderWord() {
+  wordText.textContent = currentWord;
+  wordText.hidden = !currentWord;
+  $("wordEmpty").hidden = !!currentWord;
+  fitWord();
+  // Re-fit once the selected font has actually loaded.
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitWord);
+}
+
+function renderRecentWords() {
+  const box = $("wordRecent");
+  box.innerHTML = "";
+  for (const w of profile() ? profile().words : []) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "letter-font";
+    b.textContent = w;
+    b.addEventListener("click", () => showWord(w));
+    box.appendChild(b);
+  }
+}
+
+function openWordEditor() {
+  wordScreen.classList.add("editing");
+  $("wordForm").hidden = false;
+  $("wordInput").value = currentWord;
+  renderRecentWords();
+  $("wordInput").focus();
+  fitWord();
+}
+
+function closeWordEditor() {
+  wordScreen.classList.remove("editing");
+  $("wordForm").hidden = true;
+  $("wordInput").blur();
+  fitWord();
+}
+
+function showWord(w) {
+  w = w.trim().replace(/\s+/g, " ");
+  if (w) {
+    currentWord = w;
+    const p = profile();
+    if (p) { p.words = [w].concat(p.words.filter((x) => x !== w)).slice(0, 12); saveState(); }
+  }
+  closeWordEditor();
+  renderWord();
+}
+
+$("modeBtn").addEventListener("click", () => setMode(mode === "letters" ? "words" : "letters"));
+$("wordEditBtn").addEventListener("click", openWordEditor);
+$("wordStage").addEventListener("click", () => { if ($("wordForm").hidden) openWordEditor(); else closeWordEditor(); });
+$("wordForm").addEventListener("submit", (e) => { e.preventDefault(); showWord($("wordInput").value); });
+window.addEventListener("resize", fitWord);
+if (window.visualViewport) window.visualViewport.addEventListener("resize", fitWord);
 
 /* ===================== Profiles ===================== */
 let profileEditMode = false;
@@ -326,7 +464,7 @@ function activateProfile(id) {
   current = null;
   profileScreen.hidden = true;
   updateTopbar();
-  showPause(null);
+  if (mode === "words") { renderWord(); renderRecentWords(); } else showPause(null);
 }
 
 function renderProfiles() {
@@ -401,6 +539,7 @@ function closeMenu() {
   if (!taskScreen.hidden && current && !isSelected(current) && !isFocus(current)) { current = null; showPause(null); }
   if (!pauseScreen.hidden && $("pausePrev").hidden) showPause(null);
   updateTopbar();
+  if (mode === "words") { $("focusBadge").hidden = true; renderWord(); }
 }
 
 function selectTab(tab) {
@@ -515,11 +654,19 @@ function renderSettings() {
     box.querySelectorAll(".seg button").forEach((b) => {
       b.classList.toggle("on", b.dataset.m === mode);
       b.addEventListener("click", () => {
+        const cur = set.items.filter(isSelected);
+        // Remember the latest partial ("Auswahl") selection so it can be restored later.
+        if (mode === "custom") p.customSel[set.id] = cur;
         if (b.dataset.m === "all") { setSelected(set.items, true); renderSettings(); }
         else if (b.dataset.m === "none") { setSelected(set.items, false); renderSettings(); }
         else openPicker({
-          title: set.name, groups: [set], initial: set.items.filter(isSelected),
-          onDone: (sel) => { setSelected(set.items, false); setSelected(sel, true); renderSettings(); },
+          title: set.name, groups: [set],
+          initial: mode === "custom" ? cur : (p.customSel[set.id] || cur),
+          onDone: (sel) => {
+            setSelected(set.items, false); setSelected(sel, true);
+            if (sel.length > 0 && sel.length < set.items.length) p.customSel[set.id] = sel;
+            saveState(); renderSettings();
+          },
         });
       });
     });
@@ -730,4 +877,5 @@ $("resetAllBtn").addEventListener("click", () => {
 /* ===================== Start ===================== */
 showPause(null);
 updateTopbar();
+updateModeBtn();
 openProfiles();

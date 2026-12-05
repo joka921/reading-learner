@@ -418,3 +418,65 @@ button { font: inherit; color: inherit; touch-action: manipulation; cursor: poin
 .font-item .fname { font-weight: 600; }
 .font-item .fsample { display: block; font-size: 2.1rem; line-height: 1.2; margin: 2px 0; }
 .font-item .fdesc { display: block; color: var(--muted); font-size: 0.82rem; line-height: 1.35; }
+
+/* ---------- Discreet marking button ---------- */
+.mark-btn {
+  position: relative; overflow: hidden;
+  width: 100%;
+  height: min(22dvh, 170px); min-height: 100px;
+  border: none; border-radius: 22px;
+  background: color-mix(in srgb, var(--fg) 4%, var(--bg));
+  -webkit-touch-callout: none; touch-action: none;
+}
+.mark-fill {
+  position: absolute; inset: 0 auto 0 0; width: 0;
+  background: color-mix(in srgb, var(--fg) 7%, var(--bg));
+  pointer-events: none;
+}
+.mark-btn.holding .mark-fill { width: 100%; transition: width 1s linear; }
+
+/* Pause screen: same spot, quiet colour */
+.btn-next {
+  background: color-mix(in srgb, var(--next) 18%, var(--bg));
+  color: color-mix(in srgb, var(--next) 70%, var(--fg));
+  box-shadow: none;
+  font-size: 2.2rem;
+}
+.btn-next:active { background: color-mix(in srgb, var(--next) 30%, var(--bg)); transform: none; }
+.pause-hint { font-size: 2.2rem; color: var(--fg); opacity: 0.7; }
+.pause-prev-label { font-size: 1.1rem; text-transform: none; letter-spacing: 0; }
+
+/* ---------- Mode toggle + word mode ---------- */
+.mode-btn {
+  height: 36px; padding: 0 10px; border: 1px solid var(--line); background: transparent;
+  color: var(--muted); border-radius: 10px; font-size: 0.85rem;
+}
+.mode-btn:active { background: var(--line); }
+.word-stage {
+  flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center;
+  overflow: hidden; position: relative;
+}
+.word { white-space: nowrap; line-height: 1.2; }
+.word-empty { color: var(--muted); font-size: 3rem; margin: 0; opacity: 0.4; }
+.word-empty[hidden] { display: none; }
+.word-form { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 0; }
+.word-form[hidden] { display: none; }
+.word-form input {
+  flex: 1; min-width: 0; font: inherit; font-size: 1.2rem; padding: 12px;
+  border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--fg);
+}
+.word-form .btn-plain { width: auto; margin: 0; padding: 12px 16px; }
+.word-recent { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; }
+.word-recent button {
+  border: 1px solid var(--line); background: var(--card); border-radius: 999px;
+  padding: 6px 12px; font-size: 1rem;
+}
+.word-edit {
+  align-self: flex-end; width: 52px; height: 52px; border-radius: 50%;
+  border: 1px solid var(--line); background: var(--card); color: var(--muted); font-size: 1.4rem;
+}
+#wordScreen.editing .word-edit { display: none; }
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .mark-btn { height: auto; width: 28vw; min-height: 0; }
+}
