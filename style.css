@@ -433,7 +433,7 @@ button { font: inherit; color: inherit; touch-action: manipulation; cursor: poin
   background: color-mix(in srgb, var(--fg) 7%, var(--bg));
   pointer-events: none;
 }
-.mark-btn.holding .mark-fill { width: 100%; transition: width 0.5s linear; }
+.mark-btn.holding .mark-fill { width: 100%; transition: width 0.25s linear; }
 
 /* Pause screen: same spot, quiet colour */
 .btn-next {
