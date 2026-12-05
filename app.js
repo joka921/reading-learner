@@ -297,6 +297,8 @@ $("nextBtn").addEventListener("click", () => { if (!locked()) showTask(); });
 // The response time is taken at the moment the finger goes down.
 const HOLD_MS = 250;
 const markBtn = $("markBtn");
+// The hold-progress fill takes its duration from HOLD_MS (single source of truth).
+$("markFill").style.setProperty("--hold-ms", HOLD_MS + "ms");
 let press = null; // { id, t, timer }
 
 function endPress() {
