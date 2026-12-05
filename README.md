@@ -6,7 +6,7 @@ A small, mobile-first web app (plain HTML/CSS/JS, no server, no build step) for 
 
 ## How it works
 - A single large letter is shown; the child reads it aloud.
-- The adult marks the answer with one discreet, caption-less bar at the bottom (almost background colour, so the child barely notices it): **short tap = correct**, **hold for a quarter second = wrong** (a faint fill shows the hold progress; the phone vibrates on "wrong").
+- The adult marks the answer with one discreet, caption-less bar at the bottom (almost background colour, so the child barely notices it): **short tap = correct**, **hold for 0.35 s = wrong** (a faint fill shows the hold progress; the phone vibrates on "wrong").
 - After every marking (and at the start) a neutral pause screen appears, so the adult can comment without time pressure. Tap **Weiter** for the next letter.
 - Letters are chosen adaptively: each attempt gets a score (0 if wrong; if correct, 1 when marked within 1.5 s, falling to 0.35 at ≥ 7 s). A per-letter exponential moving average of this score is the *confidence*. Letters with low confidence are drawn much more often; well-known letters still appear occasionally, and letters not seen for a while get a small boost.
 - Child profiles: at start-up you pick (or create, rename, delete) a child; each child has its own selection and statistics. Switch via Menu → Einstellungen.

@@ -295,7 +295,7 @@ function mark(correct, at) {
 $("nextBtn").addEventListener("click", () => { if (!locked()) showTask(); });
 // One discreet button: short tap = correct, hold for HOLD_MS = wrong.
 // The response time is taken at the moment the finger goes down.
-const HOLD_MS = 250;
+const HOLD_MS = 350;
 const markBtn = $("markBtn");
 // The hold-progress fill takes its duration from HOLD_MS (single source of truth).
 $("markFill").style.setProperty("--hold-ms", HOLD_MS + "ms");
